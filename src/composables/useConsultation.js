@@ -94,6 +94,8 @@ export function useConsultation(base) {
   const entries = shallowRef([])
   const notes = ref({})
   const emojis = ref({})
+  const positions = ref({})
+  const unlocated = ref({})
   const loading = ref(true)
   const filters = reactive({ ...defaultFilters(), ...(base.localFilters || {}) })
 
@@ -106,6 +108,8 @@ export function useConsultation(base) {
       entries.value = list
       notes.value = annotations.notes
       emojis.value = annotations.emojis
+      positions.value = annotations.positions
+      unlocated.value = annotations.unlocated
     } finally {
       loading.value = false
     }
@@ -169,6 +173,22 @@ export function useConsultation(base) {
 
   const updateEmoji = (siren, emoji) => updateEmojis([siren], emoji)
 
+  // Remembers what geocoding an établissement gave: its position, or that its
+  // address (as it is now) can't be found, so it isn't asked again.
+  function saveGeocoding(siren, siret, { position, adresse }) {
+    const ofPositions = { ...positions.value[siren] }
+    const ofUnlocated = { ...unlocated.value[siren] }
+    if (position) {
+      ofPositions[siret] = position
+      delete ofUnlocated[siret]
+    } else {
+      ofUnlocated[siret] = adresse
+    }
+    positions.value = { ...positions.value, [siren]: ofPositions }
+    unlocated.value = { ...unlocated.value, [siren]: ofUnlocated }
+    patchAnnotation(siren, { positions: ofPositions, unlocated: ofUnlocated }).catch(() => {})
+  }
+
   // Removes fiches from this base only (notes stay) and remembers them so a
   // later update doesn't download them again.
   async function removeCompanies(sirens) {
@@ -191,5 +211,5 @@ export function useConsultation(base) {
 
   load()
 
-  return { filters, loading, totalLocal: computed(() => entries.value.length), rows, facets, notes, emojis, updateNote, updateEmoji, updateEmojis, removeCompanies, resetFilters, reload: load }
+  return { filters, loading, totalLocal: computed(() => entries.value.length), rows, facets, notes, emojis, positions, unlocated, saveGeocoding, updateNote, updateEmoji, updateEmojis, removeCompanies, resetFilters, reload: load }
 }

@@ -45,7 +45,7 @@ async function runBackup(work) {
 
 const exportNotes = () => runBackup(async () => {
   const count = await exportToFile()
-  return count ? `${count} fiche(s) annotée(s) exportée(s).` : 'Aucune note ni aucun emoji à exporter.'
+  return count ? `${count} fiche(s) exportée(s).` : 'Rien à exporter : aucune note, aucun emoji ni aucune position calculée.'
 })
 
 async function onFileChosen(event) {
@@ -54,7 +54,7 @@ async function onFileChosen(event) {
   if (!file) return
   await runBackup(async () => {
     const count = await importFromFile(file)
-    return `${count} fiche(s) annotée(s) importée(s).`
+    return `${count} fiche(s) importée(s).`
   })
 }
 </script>
@@ -104,10 +104,10 @@ async function onFileChosen(event) {
     </div>
 
     <section class="backup">
-      <h2>Sauvegarde des notes et emojis</h2>
+      <h2>Sauvegarde des annotations</h2>
       <p>
-        Exporte uniquement vos notes et emojis (pas les entreprises, qui se re-téléchargent depuis l'API).
-        À l'import, les notes et emojis du fichier remplacent ceux déjà présents pour les mêmes entreprises.
+        Exporte vos notes, vos emojis et les positions GPS calculées par la carte (pas les entreprises, qui se re-téléchargent depuis l'API).
+        À l'import, les notes et emojis du fichier remplacent ceux déjà présents pour les mêmes entreprises ; les positions s'ajoutent.
       </p>
       <div class="backup-actions">
         <button type="button" class="secondary" @click="exportNotes">Exporter</button>

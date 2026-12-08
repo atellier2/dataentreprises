@@ -154,20 +154,36 @@ export async function countCompaniesOfBase(baseId) {
 
 // ---------------------------------------------------------- annotations ---
 
-// Personal data attached to a siren (not to a base): a free-text note and a
-// single emoji, in one record. Kept apart from the fiches so re-downloading
-// one never overwrites them.
+// Personal data attached to a siren (not to a base), in one record: a free-text
+// note, a single emoji, and what the map learnt by geocoding the addresses the
+// API gives no coordinates for: `positions` ({ [siret]: [lat, lon] }) and
+// `unlocated` ({ [siret]: address }, the address as it was when the geocoder
+// couldn't find it). Kept apart from the fiches so re-downloading one never
+// overwrites them.
+const isFilled = map => Boolean(map && Object.keys(map).length)
+const hasContent = a => Boolean(a.text || a.emoji || isFilled(a.positions) || isFilled(a.unlocated))
+
+// Adds positions and unfound addresses to a record's own. A position always wins
+// over "not found" for the same siret.
+function withGeocoding(record, positions, unlocated) {
+  const allPositions = { ...record.positions, ...positions }
+  const allUnlocated = { ...record.unlocated, ...unlocated }
+  for (const siret of Object.keys(allPositions)) delete allUnlocated[siret]
+  return { ...record, positions: allPositions, unlocated: allUnlocated }
+}
 export async function getAllAnnotations() {
   const db = await openDb()
   const list = await request(db.transaction(NOTES, 'readonly').objectStore(NOTES).getAll())
   return {
     notes: Object.fromEntries(list.filter(a => a.text).map(a => [a.siren, a.text])),
-    emojis: Object.fromEntries(list.filter(a => a.emoji).map(a => [a.siren, a.emoji]))
+    emojis: Object.fromEntries(list.filter(a => a.emoji).map(a => [a.siren, a.emoji])),
+    positions: Object.fromEntries(list.filter(a => a.positions).map(a => [a.siren, a.positions])),
+    unlocated: Object.fromEntries(list.filter(a => a.unlocated).map(a => [a.siren, a.unlocated]))
   }
 }
 
-// Updates only the given fields (`text` and/or `emoji`) on each siren, in one
-// transaction; a record is removed once both fields are empty.
+// Updates only the given fields on each siren, in one transaction; a record is
+// removed once it holds nothing any more.
 export function patchAnnotations(sirens, patch) {
   return run(NOTES, 'readwrite', tx => {
     const store = tx.objectStore(NOTES)
@@ -175,7 +191,7 @@ export function patchAnnotations(sirens, patch) {
       const getReq = store.get(siren)
       getReq.onsuccess = () => {
         const merged = { ...getReq.result, siren, ...patch }
-        if (merged.text || merged.emoji) store.put(merged)
+        if (hasContent(merged)) store.put(merged)
         else store.delete(siren)
       }
     }
@@ -184,24 +200,26 @@ export function patchAnnotations(sirens, patch) {
 
 export const patchAnnotation = (siren, patch) => patchAnnotations([siren], patch)
 
-// Every note/emoji record, as stored: the payload of a backup.
+// Every annotation record, as stored: the payload of a backup.
 export async function exportAnnotations() {
   const db = await openDb()
   return request(db.transaction(NOTES, 'readonly').objectStore(NOTES).getAll())
 }
 
-// Writes backed-up records back, in one transaction (all or nothing). A field
-// present in the backup replaces the stored one; a field it lacks is left as is.
+// Writes backed-up records back, in one transaction (all or nothing). A note or
+// emoji present in the backup replaces the stored one, one it lacks is left as
+// is; geocoding results are added to the stored ones.
 // Resolves with the number of records written.
 export function importAnnotations(records) {
   return run(NOTES, 'readwrite', tx => {
     const store = tx.objectStore(NOTES)
-    for (const { siren, text, emoji } of records) {
+    for (const { siren, text, emoji, positions, unlocated } of records) {
       const getReq = store.get(siren)
       getReq.onsuccess = () => {
-        const merged = { ...getReq.result, siren }
+        let merged = { ...getReq.result, siren }
         if (text) merged.text = text
         if (emoji) merged.emoji = emoji
+        if (positions || unlocated) merged = withGeocoding(merged, positions, unlocated)
         store.put(merged)
       }
     }

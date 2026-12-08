@@ -941,3 +941,45 @@ body,
 .info-tip:focus {
   color: var(--accent);
 }
+
+/* ---- Map ---- */
+
+.view-switch {
+  display: flex;
+  gap: 4px;
+}
+
+.view-switch button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #e8edff;
+  color: var(--accent-dark);
+}
+
+.map-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* isolation keeps Leaflet's high z-indexes under the app's own popups. */
+.map-canvas {
+  flex: 1;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  isolation: isolate;
+}
+
+.map-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.map-popup > * {
+  display: block;
+}

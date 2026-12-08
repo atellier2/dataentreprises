@@ -5,6 +5,7 @@ import FacetFilter from './FacetFilter.vue'
 import ScopeFilter from './ScopeFilter.vue'
 import ClosedFilter from './ClosedFilter.vue'
 import ResultsTable from './ResultsTable.vue'
+import MapView from './MapView.vue'
 import EmojiPicker from './EmojiPicker.vue'
 import { pickerStyle } from '../utils/pickerPosition'
 import { useConsultation, NO_EMOJI } from '../composables/useConsultation'
@@ -16,7 +17,10 @@ const props = defineProps({
 
 const emit = defineEmits(['edit-criteria', 'restore'])
 
-const { filters, loading, totalLocal, rows, facets, notes, emojis, updateNote, updateEmoji, updateEmojis, removeCompanies, resetFilters } = useConsultation(props.base)
+const { filters, loading, totalLocal, rows, facets, notes, emojis, positions, unlocated, saveGeocoding, updateNote, updateEmoji, updateEmojis, removeCompanies, resetFilters } = useConsultation(props.base)
+
+// The map shows the same fiches as the table: the filters apply to both.
+const view = ref('table') // 'table' | 'map'
 
 const selected = ref([])
 // A fiche that a filter hides can't be deleted by mistake: only the selected
@@ -121,7 +125,11 @@ const excludedCount = computed(() => props.base.excluded.length)
         <template v-else>
           <div class="results-header">
             <div class="count">{{ rows.length }} affichée(s) sur {{ totalLocal }} en base</div>
-            <div class="panel-actions" v-if="selectedVisible.length">
+            <div class="view-switch" role="group" aria-label="Affichage">
+              <button type="button" class="secondary" :aria-pressed="view === 'table'" @click="view = 'table'">Tableau</button>
+              <button type="button" class="secondary" :aria-pressed="view === 'map'" @click="view = 'map'">Carte</button>
+            </div>
+            <div class="panel-actions" v-if="view === 'table' && selectedVisible.length">
               <span class="count">{{ selectedVisible.length }} sélectionnée(s)</span>
               <button type="button" class="secondary" @click="openBulkPicker">Emoji...</button>
               <button type="button" class="secondary" @click="selected = []">Désélectionner</button>
@@ -138,6 +146,15 @@ const excludedCount = computed(() => props.base.excluded.length)
           <div v-if="rows.length === 0" class="status">
             {{ totalLocal === 0 ? 'Cette base est vide.' : 'Aucune fiche ne correspond à ces filtres.' }}
           </div>
+          <MapView
+            v-else-if="view === 'map'"
+            :rows="rows"
+            :notes="notes"
+            :emojis="emojis"
+            :positions="positions"
+            :unlocated="unlocated"
+            @geocoded="({ siren, siret, ...result }) => saveGeocoding(siren, siret, result)"
+          />
           <ResultsTable
             v-else
             :rows="rows"
